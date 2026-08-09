@@ -1,18 +1,19 @@
 -- =========================================================
--- TSB EXTREME VOID MODE (ZERO LAG - AFK READY)
+-- TSB ULTIMATE VOID MODE (SMOOTH PLASTIC + MAX OPTIMIZATION)
 -- =========================================================
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-local Camera = Workspace.CurrentCamera
 
 ---------------------------------------------------------
--- 1. GUI TỐI GIẢN
+-- 1. GUI
 ---------------------------------------------------------
 if PlayerGui:FindFirstChild("TSB_Custom_Tools_Gui") then PlayerGui.TSB_Custom_Tools_Gui:Destroy() end
 
@@ -32,44 +33,42 @@ FreezeAutoDieBtn.Parent = ScreenGui
 Instance.new("UICorner", FreezeAutoDieBtn).CornerRadius = UDim.new(0, 8)
 
 ---------------------------------------------------------
--- 2. EXTREME VOID ENGINE (XÓA & ẨN KHÔNG CẦN CHECK)
+-- 2. EXTREME VOID ENGINE (ONE-PASS CLEANUP)
 ---------------------------------------------------------
-local function nukeMap()
-    -- 1. Xóa Lighting triệt để
+local function nukeEverything()
+    pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
     Lighting.Brightness = 0
     Lighting.ClockTime = 0
-    Lighting.Ambient = Color3.new(0,0,0)
-    Lighting.OutdoorAmbient = Color3.new(0,0,0)
-    for _, v in ipairs(Lighting:GetChildren()) do v:Destroy() end
+    Lighting.Ambient = Color3.new(0, 0, 0)
+    Lighting.OutdoorAmbient = Color3.new(0, 0, 0)
+    Lighting.GlobalShadows = false
+    
+    for _, obj in ipairs(Lighting:GetChildren()) do obj:Destroy() end
+    for _, sound in ipairs(SoundService:GetDescendants()) do if sound:IsA("Sound") then sound:Destroy() end end
 
-    -- 2. Xóa Vfx/Particle/Highlight
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") 
            or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Explosion") 
            or obj:IsA("Sparkles") or obj:IsA("Highlight") or obj:IsA("Decal") 
            or obj:IsA("Texture") or obj:IsA("Clouds") or obj:IsA("Sky") 
-           or obj:IsA("PostEffect") or obj:IsA("Atmosphere") then
+           or obj:IsA("PostEffect") or obj:IsA("Atmosphere") or obj:IsA("Sound") then
             obj:Destroy()
-        end
-        -- Làm tàng hình Map nhưng giữ va chạm (để vẫn bị đánh trúng)
-        if (obj:IsA("BasePart") or obj:IsA("MeshPart")) and obj.Name ~= "HumanoidRootPart" and not obj:IsDescendantOf(LocalPlayer.Character) then
+        elseif (obj:IsA("BasePart") or obj:IsA("MeshPart")) and not obj:IsDescendantOf(LocalPlayer.Character) and obj.Name ~= "HumanoidRootPart" then
             obj.Transparency = 1
             obj.CastShadow = false
+            obj.Material = Enum.Material.SmoothPlastic -- Đã thêm Smooth Plastic
         end
     end
 end
 
--- Chạy ngay lập tức
-nukeMap()
+nukeEverything()
 
 ---------------------------------------------------------
--- 3. FREEZE AUTO DIE LOGIC (TỐI ƯU HÓA)
+-- 3. FREEZE + INSTANT VOID DEATH
 ---------------------------------------------------------
 local targetCFrame1 = CFrame.new(439.18, 439.51, -375.31)
 local isAutoDieFrozen = false
-local autoDieConnection = nil
 local healthConn = nil
-local lastHealth = 100
 local isDying = false
 
 local function triggerInstantVoidDeath()
@@ -83,41 +82,52 @@ local function triggerInstantVoidDeath()
     end
 end
 
+local function setupDeathMonitor(char)
+    if healthConn then healthConn:Disconnect() end
+    local hum = char:WaitForChild("Humanoid", 5)
+    if hum then
+        healthConn = hum.HealthChanged:Connect(function(health)
+            if isAutoDieFrozen and health < 100 then
+                triggerInstantVoidDeath()
+            end
+        end)
+    end
+end
+
 FreezeAutoDieBtn.MouseButton1Click:Connect(function()
     isAutoDieFrozen = not isAutoDieFrozen
     if isAutoDieFrozen then
         FreezeAutoDieBtn.Text = "💀 Freeze + Die: ON"
         FreezeAutoDieBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
-        
-        -- Dùng Loop thay vì RenderStepped để giảm tải CPU
-        autoDieConnection = task.spawn(function()
-            while isAutoDieFrozen do
-                local curChar = LocalPlayer.Character
-                if curChar and curChar:FindFirstChild("HumanoidRootPart") and curChar:FindFirstChild("Humanoid") then
-                    local hum = curChar.Humanoid
-                    local hrp = curChar.HumanoidRootPart
-                    
-                    if hum.Health < lastHealth or curChar:FindFirstChild("Ragdoll") or curChar:FindFirstChild("Stun") then
-                        triggerInstantVoidDeath()
-                    end
-                    
-                    if not isDying then
-                        hrp.CFrame = targetCFrame1
-                        hrp.AssemblyLinearVelocity = Vector3.zero
-                    end
-                end
-                task.wait(0.1) -- 10 lần mỗi giây là đủ, không cần 60
-            end
-        end)
+        isDying = false
+        if LocalPlayer.Character then setupDeathMonitor(LocalPlayer.Character) end
     else
         FreezeAutoDieBtn.Text = "💀 Freeze + Die: OFF"
         FreezeAutoDieBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
-        isAutoDieFrozen = false
-        isDying = false
+        if healthConn then healthConn:Disconnect() end
     end
 end)
 
--- NoClip giữ cho mượt (Tắt va chạm với vật thể khác)
+RunService.RenderStepped:Connect(function()
+    if isAutoDieFrozen and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and not isDying then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = targetCFrame1
+        LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+    isDying = false
+    local hum = newChar:WaitForChild("Humanoid", 5)
+    if hum then local anim = hum:FindFirstChildOfClass("Animator") if anim then anim:Destroy() end end
+    
+    if isAutoDieFrozen then
+        setupDeathMonitor(newChar)
+        task.delay(0.5, function()
+            if newChar:FindFirstChild("HumanoidRootPart") then newChar.HumanoidRootPart.CFrame = targetCFrame1 end
+        end)
+    end
+end)
+
 RunService.Stepped:Connect(function()
     if LocalPlayer.Character then
         for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
