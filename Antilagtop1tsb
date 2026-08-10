@@ -1,3 +1,25 @@
+-- =======================================================
+-- 0. AUTOMATIC ANTI-AFK ENGINE (AUTO-EXECUTE)
+-- =======================================================
+task.spawn(function()
+    local VirtualUser = game:GetService("VirtualUser")
+    local Players = game:GetService("Players")
+    
+    Players.LocalPlayer.Idled:Connect(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new(0, 0))
+    end)
+    
+    while task.wait(300) do
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+        end)
+    end
+end)
+
 -- =========================================================
 -- TSB ULTIMATE VOID MODE (SMOOTH PLASTIC + MAX OPTIMIZATION)
 -- =========================================================
