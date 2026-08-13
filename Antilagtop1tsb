@@ -1,4 +1,4 @@
--- =======================================================
+    -- =======================================================
 -- 0. AUTOMATIC ANTI-AFK ENGINE (AUTO-EXECUTE)
 -- =======================================================
 task.spawn(function()
@@ -55,8 +55,24 @@ FreezeAutoDieBtn.Parent = ScreenGui
 Instance.new("UICorner", FreezeAutoDieBtn).CornerRadius = UDim.new(0, 8)
 
 ---------------------------------------------------------
--- 2. EXTREME VOID ENGINE (ONE-PASS CLEANUP)
+-- 2. EXTREME VOID ENGINE (DỌN DẸP SẴN + DIỆT HIỆU ỨNG MỚI)
 ---------------------------------------------------------
+local function cleanObject(obj)
+    if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") 
+       or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Explosion") 
+       or obj:IsA("Sparkles") or obj:IsA("Highlight") or obj:IsA("Decal") 
+       or obj:IsA("Texture") or obj:IsA("Clouds") or obj:IsA("Sky") 
+       or obj:IsA("PostEffect") or obj:IsA("Atmosphere") or obj:IsA("Sound") then
+        obj:Destroy()
+    elseif (obj:IsA("BasePart") or obj:IsA("MeshPart")) then
+        if not (LocalPlayer.Character and obj:IsDescendantOf(LocalPlayer.Character)) and obj.Name ~= "HumanoidRootPart" then
+            obj.Transparency = 1
+            obj.CastShadow = false
+            obj.Material = Enum.Material.SmoothPlastic
+        end
+    end
+end
+
 local function nukeEverything()
     pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
     Lighting.Brightness = 0
@@ -68,27 +84,25 @@ local function nukeEverything()
     for _, obj in ipairs(Lighting:GetChildren()) do obj:Destroy() end
     for _, sound in ipairs(SoundService:GetDescendants()) do if sound:IsA("Sound") then sound:Destroy() end end
 
+    -- Quét toàn bộ map hiện tại
     for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") 
-           or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Explosion") 
-           or obj:IsA("Sparkles") or obj:IsA("Highlight") or obj:IsA("Decal") 
-           or obj:IsA("Texture") or obj:IsA("Clouds") or obj:IsA("Sky") 
-           or obj:IsA("PostEffect") or obj:IsA("Atmosphere") or obj:IsA("Sound") then
-            obj:Destroy()
-        elseif (obj:IsA("BasePart") or obj:IsA("MeshPart")) and not obj:IsDescendantOf(LocalPlayer.Character) and obj.Name ~= "HumanoidRootPart" then
-            obj.Transparency = 1
-            obj.CastShadow = false
-            obj.Material = Enum.Material.SmoothPlastic -- Đã thêm Smooth Plastic
-        end
+        cleanObject(obj)
     end
 end
 
 nukeEverything()
 
+-- TỰ ĐỘNG XÓA HIỆU ỨNG MỚI (Khói, Lửa, Skill mới tung ra)
+Workspace.DescendantAdded:Connect(function(obj)
+    task.delay(0.01, function()
+        cleanObject(obj)
+    end)
+end)
+
 ---------------------------------------------------------
 -- 3. FREEZE + INSTANT VOID DEATH
 ---------------------------------------------------------
-local targetCFrame1 = CFrame.new(439.18, 439.51, -375.31)
+local targetCFrame1 = CFrame.new(-50.75, 1578.34, 25251.73)
 local isAutoDieFrozen = false
 local healthConn = nil
 local isDying = false
